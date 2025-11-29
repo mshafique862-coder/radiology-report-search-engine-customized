@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RadMiner | Single File Edition</title>
+    
+    <!-- Styles & Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+      /* Custom scrollbar for tables */
+      .scroller::-webkit-scrollbar { width: 8px; height: 8px; }
+      .scroller::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+      .scroller::-webkit-scrollbar-track { background: #f1f5f9; }
+    </style>
+
+    <!-- Libraries (Loaded from CDNs for portability) -->
+    <!-- React Core -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for in-browser JSX/TS compilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Visualization & Utils -->
+    <script src="https://unpkg.com/recharts/umd/Recharts.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- MAIN APPLICATION CODE -->
+    <script type="text/babel" data-presets="typescript,react">
+        const { useState, useMemo, useRef, useEffect } = React;
+        const { 
+            BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+            PieChart, Pie, Cell, Legend, AreaChart, Area 
+        } = Recharts;
+
+        // --- ICONS (Inline to avoid external dependencies) ---
+        const Icons = {
+            LayoutDashboard: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>,
+            FileText: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>,
+            Search: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
+            Database: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s 9-1.34 9-3V5"/></svg>,
+            Settings: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>,
+            UploadCloud: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>,
+            FileType: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M9 13v-1h6v1"/><path d="M11 18h2"/><path d="M12 12v6"/></svg>,
+            CheckCircle: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            FolderInput: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2"/><path d="M19 11.5V15"/><path d="m22 18-3-3-3 3"/><path d="M19 18v6"/></svg>,
+            AlertCircle: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>,
+            Filter: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
+            ChevronDown: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>,
+            ChevronUp: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>,
+            Calendar: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>,
+            Table: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>,
+            Download: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        };
+
+        // --- CONSTANTS & TYPES (Merged) ---
+        const Modality = {
+            CT: 'CT',
+            MRI: 'MRI',
+            XRAY: 'X-RAY',
+            ULTRASOUND: 'ULTRASOUND',
+            UNKNOWN: 'UNKNOWN'
+        };
+
+        const Gender = {
+            MALE: 'Male',
+            FEMALE: 'Female',
+            UNKNOWN: 'Unknown'
+        };
+
+        const MODALITY_KEYWORDS = {
+            [Modality.CT]: ['ct', 'computed tomography', 'hounsfield', 'attenuation', 'contrast', 'axial images'],
+            [Modality.MRI]: ['mri', 'magnetic resonance', 't1', 't2', 'flair', 'diffusion', 'adc map', 'signal intensity'],
+            [Modality.XRAY]: ['x-ray', 'radiograph', 'view', 'opacity', 'cxr'],
+            [Modality.ULTRASOUND]: ['ultrasound', 'sonography', 'echogenicity', 'doppler'],
+            [Modality.UNKNOWN]: []
+        };
+
+        const PATHOLOGY_KEYWORDS = [
+            'glioblastoma', 'infarct', 'ischemia', 'hemorrhage', 'fracture', 
+            'pneumonia', 'metastasis', 'lesion', 'mass', 'tumor', 'appendicitis', 
+            'diverticulitis', 'cirrhosis', 'fatty liver', 'steatosis', 'demyelination',
+            'multiple sclerosis', 'aneurysm', 'pleural effusion', 'cardiomegaly'
+        ];
+
+        const NEGATION_TERMS = [
+            'no', 'not', 'negative', 'absent', 'without', 'free of', 'ruled out', 'unremarkable'
+        ];
+
+        const SECTION_PATTERNS = {
+            HISTORY: /(?:clinical history|history|indication|reason for exam|clinical information):/i,
+            FINDINGS: /(?:findings|technique|procedure|examination):/i,
+            CONCLUSION: /(?:conclusion|impression|summary|opinion|diagnosis):/i
+        };
+
+        const TEMPLATES = {
+            [Modality.CT]: {
+                HEAD: {
+                    NORMAL: {
+                        history: ["Headache.", "Minor trauma.", "Dizziness."],
+                        findings: ["The ventricles and sulci are normal in size and configuration. No intracranial hemorrhage, mass effect, or midline shift. Gray-white matter differentiation is preserved.", "No acute abnormality."],
+                        conclusion: ["No acute intracranial abnormality.", "Normal CT Head."]
+                    },
+                    STROKE: {
+                        history: ["Left sided weakness.", "Slurred speech, rule out stroke.", "Acute onset confusion."],
+                        findings: ["There is a hypoattenuating area in the right MCA territory involving the insular ribbon. Loss of gray-white matter differentiation.", "Hyperdense MCA sign visible."],
+                        conclusion: ["Acute right MCA territory infarct.", "Findings consistent with acute ischemia."]
+                    },
+                    HEMORRHAGE: {
+                        history: ["Worst headache of life.", "Found down.", "Trauma."],
+                        findings: ["Hyperdense fluid collection noted in the suprasellar cistern and sylvian fissures.", "Midline shift of 5mm to the left."],
+                        conclusion: ["Subarachnoid hemorrhage.", "Intraparenchymal hemorrhage with mass effect."]
+                    }
+                },
+                ABD: {
+                    APPENDICITIS: {
+                        history: ["RLQ pain.", "Fever and nausea."],
+                        findings: ["The appendix is dilated measuring 13mm with surrounding fat stranding. An appendicolith is present.", "No free air."],
+                        conclusion: ["Acute appendicitis.", "Compatible with appendicitis."]
+                    },
+                    LIVER: {
+                        history: ["Elevated LFTs.", "Abdominal pain."],
+                        findings: ["The liver is enlarged with diffuse low attenuation consistent with fatty infiltration.", "No focal lesions."],
+                        conclusion: ["Hepatic steatosis.", "Fatty liver disease."]
+                    }
+                }
+            },
+            [Modality.MRI]: {
+                BRAIN: {
+                    MS: {
+                        history: ["Visual disturbances.", "Numbness in fingers.", "History of MS."],
+                        findings: ["Multiple ovoid T2/FLAIR hyperintensities in the periventricular and juxtacortical white matter.", "Dawson's fingers appearance noted."],
+                        conclusion: ["Findings consistent with demyelinating disease (Multiple Sclerosis).", "High burden of T2 lesions."]
+                    },
+                    TUMOR: {
+                        history: ["Seizures.", "Chronic headache worsening."],
+                        findings: ["Large heterogeneously enhancing mass in the left frontal lobe with surrounding edema and mass effect.", "Restricted diffusion in the cellular component."],
+                        conclusion: ["Suspicious for high-grade glioma (e.g., Glioblastoma).", "Intracranial mass lesion."]
+                    }
+                }
+            },
+            [Modality.XRAY]: {
+                CHEST: {
+                    PNEUMONIA: {
+                        history: ["Cough and fever.", "Shortness of breath."],
+                        findings: ["Right lower lobe consolidation with air bronchograms.", "No pleural effusion."],
+                        conclusion: ["Right lower lobe pneumonia.", "Airspace disease consistent with infection."]
+                    },
+                    NORMAL: {
+                        history: ["Pre-op screening.", "Chest pain."],
+                        findings: ["Lungs are clear. Heart size is normal. No pneumothorax.", "Costophrenic angles are sharp."],
+                        conclusion: ["No acute cardiopulmonary process.", "Normal chest radiograph."]
+                    }
+                }
+            }
+        };
+
+        // --- SERVICES ---
+
+        // NLP Service
+        const generateId = () => Math.random().toString(36).substr(2, 9);
+
+        const deidentifyText = (text) => {
+            let cleanText = text;
+            cleanText = cleanText.replace(/(?:Mr\.|Mrs\.|Ms\.|Dr\.)\s+[A-Za-z]+/gi, '[NAME_REDACTED]');
+            cleanText = cleanText.replace(/Patient Name:\s*[A-Za-z\s]+/gi, 'Patient Name: [REDACTED]');
+            cleanText = cleanText.replace(/PATIENT:\s*[A-Za-z\s]+/gi, 'PATIENT: [REDACTED]');
+            cleanText = cleanText.replace(/(?:MRN|ID):\s*\d+/gi, '[MRN: REDACTED]');
+            return cleanText;
+        };
+
+        const extractSections = (text) => {
+            const lowerText = text.toLowerCase();
+            const historyMatch = text.match(SECTION_PATTERNS.HISTORY);
+            const findingsMatch = text.match(SECTION_PATTERNS.FINDINGS);
+            const conclusionMatch = text.match(SECTION_PATTERNS.CONCLUSION);
+
+            const historyIdx = historyMatch?.index ?? -1;
+            const findingsIdx = findingsMatch?.index ?? -1;
+            const conclusionIdx = conclusionMatch?.index ?? -1;
+
+            let clinicalHistory = '';
+            let findings = '';
+            let conclusion = '';
+
+            if (historyIdx !== -1) {
+                const end = (findingsIdx > historyIdx) ? findingsIdx : (conclusionIdx > historyIdx ? conclusionIdx : text.length);
+                clinicalHistory = text.substring(historyIdx + (historyMatch?.[0].length || 0), end).trim();
+            }
+
+            if (findingsIdx !== -1) {
+                const end = (conclusionIdx > findingsIdx) ? conclusionIdx : text.length;
+                findings = text.substring(findingsIdx + (findingsMatch?.[0].length || 0), end).trim();
+            }
+
+            if (conclusionIdx !== -1) {
+                conclusion = text.substring(conclusionIdx + (conclusionMatch?.[0].length || 0)).trim();
+            }
+
+            return { clinicalHistory, findings, conclusion };
+        };
+
+        const detectModality = (text) => {
+            const lower = text.toLowerCase();
+            if (MODALITY_KEYWORDS[Modality.MRI].some(k => lower.includes(k))) return Modality.MRI;
+            if (MODALITY_KEYWORDS[Modality.CT].some(k => lower.includes(k))) return Modality.CT;
+            if (lower.includes('ultrasound') || lower.includes('doppler')) return Modality.ULTRASOUND;
+            if (lower.includes('x-ray') || lower.includes('radiograph') || lower.includes('cxr')) return Modality.XRAY;
+            return Modality.UNKNOWN;
+        };
+
+        const extractPathologies = (text) => {
+            const found = [];
+            const lower = text.toLowerCase();
+            PATHOLOGY_KEYWORDS.forEach(kw => {
+                let searchStartIndex = 0;
+                let index = lower.indexOf(kw, searchStartIndex);
+                while (index !== -1) {
+                    const startContext = Math.max(0, index - 30);
+                    const contextPhrase = lower.substring(startContext, index);
+                    const isNegated = NEGATION_TERMS.some(neg => new RegExp(`\\b${neg}\\b`).test(contextPhrase));
+
+                    if (!isNegated && !found.includes(kw)) {
+                        found.push(kw);
+                    }
+                    searchStartIndex = index + kw.length;
+                    index = lower.indexOf(kw, searchStartIndex);
+                }
+            });
+            return found;
+        };
+
+        const extractMetadata = (text) => {
+            const ageMatch = text.match(/AGE:\s*(\d+)/i) || text.match(/(\d+)\s*years old/i) || text.match(/\(Age:\s*(\d+)\)/i);
+            const age = ageMatch ? parseInt(ageMatch[1]) : null;
+            const genderMatch = text.match(/GENDER:\s*(male|female)/i) || text.match(/\b(male|female|man|woman)\b/i);
+            let gender = Gender.UNKNOWN;
+            if (genderMatch) {
+                const g = genderMatch[1] || genderMatch[0];
+                gender = (g.toLowerCase().startsWith('m')) ? Gender.MALE : Gender.FEMALE;
+            }
+            const dateMatch = text.match(/\d{4}-\d{2}-\d{2}/);
+            const date = dateMatch ? dateMatch[0] : new Date().toISOString().split('T')[0];
+            return { age, gender, date };
+        };
+
+        const processReport = (filename, rawText, overrides) => {
+            const deidentified = deidentifyText(rawText);
+            const sections = extractSections(deidentified);
+            const modality = detectModality(deidentified);
+            const pathologies = extractPathologies(deidentified);
+            const meta = extractMetadata(rawText); 
+
+            if (overrides?.folderDiagnosis) {
+                const cleanDiag = overrides.folderDiagnosis.replace(/_/g, ' ');
+                if (!pathologies.includes(cleanDiag.toLowerCase())) {
+                    pathologies.push(cleanDiag);
+                }
+            }
+
+            const finalDate = overrides?.date ? overrides.date : meta.date;
+
+            return {
+                id: generateId(),
+                filename,
+                originalText: rawText,
+                deidentifiedText: deidentified,
+                reportDate: finalDate,
+                modality,
+                sections,
+                pathologies,
+                patientAge: meta.age,
+                patientGender: meta.gender,
+                isFlagged: false,
+                sourceType: overrides?.sourceType || 'manual'
+            };
+        };
+
+        // Mock Data Service
+        const getRandomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        const getRandomItem = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const generateDate = (startYear, endYear) => {
+            const start = new Date(startYear, 0, 1);
+            const end = new Date(endYear, 11, 31);
+            const date = new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
+            return date.toISOString().split('T')[0];
+        };
+
+        const FIRST_NAMES = ["James", "Mary", "Robert", "Patricia", "John", "Jennifer", "Michael", "Linda", "David", "Elizabeth", "William", "Barbara", "Richard", "Susan", "Joseph", "Jessica", "Thomas", "Sarah", "Charles", "Karen"];
+        const LAST_NAMES = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Thomas", "Taylor", "Moore"];
+
+        const generateMockDataset = (count) => {
+            const dataset = [];
+            for (let i = 0; i < count; i++) {
+                const gender = Math.random() > 0.5 ? "Male" : "Female";
+                const name = `${getRandomItem(FIRST_NAMES)} ${getRandomItem(LAST_NAMES)}`;
+                const age = getRandomInt(18, 90);
+                const date = generateDate(2020, 2025);
+                const id = 10000 + i;
+
+                const modRoll = Math.random();
+                let modality = Modality.CT;
+                let templateGroup = TEMPLATES[Modality.CT];
+                
+                if (modRoll > 0.7) {
+                    modality = Modality.MRI;
+                    templateGroup = TEMPLATES[Modality.MRI];
+                } else if (modRoll > 0.4) {
+                    modality = Modality.XRAY;
+                    templateGroup = TEMPLATES[Modality.XRAY];
+                }
+
+                const categories = [];
+                if (modality === Modality.CT) {
+                    categories.push(TEMPLATES.CT.HEAD.NORMAL, TEMPLATES.CT.HEAD.STROKE, TEMPLATES.CT.HEAD.HEMORRHAGE);
+                    categories.push(TEMPLATES.CT.ABD.APPENDICITIS, TEMPLATES.CT.ABD.LIVER);
+                } else if (modality === Modality.MRI) {
+                    categories.push(TEMPLATES.MRI.BRAIN.MS, TEMPLATES.MRI.BRAIN.TUMOR);
+                } else {
+                    categories.push(TEMPLATES[Modality.XRAY].CHEST.PNEUMONIA, TEMPLATES[Modality.XRAY].CHEST.NORMAL);
+                }
+                
+                const selectedTemplate = getRandomItem(categories);
+                const history = getRandomItem(selectedTemplate.history);
+                const finding = getRandomItem(selectedTemplate.findings);
+                const conclusion = getRandomItem(selectedTemplate.conclusion);
+                
+                const reportText = `HOSPITAL SYSTEM - RADIOLOGY DEPARTMENT\nPATIENT: ${name}\nMRN: ${id}\nDOB: 01/01/${1900 + (124 - age)} (Age: ${age})\nGENDER: ${gender}\nEXAM DATE: ${date}\n\nCLINICAL HISTORY:\n${history}\n\nTECHNIQUE:\nStandard protocol ${modality} scan was performed.\n\nFINDINGS:\n${finding}\nVisualized osseous structures are intact.\n\nCONCLUSION:\n${conclusion}\n\nElectronically signed by: Dr. Radiologist`;
+
+                dataset.push({
+                    filename: `Report_${date}_${id}.txt`,
+                    text: reportText
+                });
+            }
+            return dataset.sort((a, b) => a.filename.localeCompare(b.filename));
+        };
+
+        // --- COMPONENTS ---
+
+        const Sidebar = ({ currentView, setView }) => {
+            const navItems = [
+                { id: 'ingest', label: 'Data Ingestion', icon: Icons.Database },
+                { id: 'dashboard', label: 'Research Dash', icon: Icons.LayoutDashboard },
+                { id: 'search', label: 'Advanced Search', icon: Icons.Search },
+                { id: 'cohort', label: 'Cohort Utils', icon: Icons.FileText },
+            ];
+
+            return (
+                <div className="w-64 bg-slate-900 text-white flex flex-col h-screen fixed left-0 top-0 shadow-xl z-50">
+                    <div className="p-6 border-b border-slate-700">
+                        <h1 className="text-xl font-bold tracking-wider text-blue-400">RadMiner</h1>
+                        <p className="text-xs text-slate-400 mt-1">Medical NLP Suite</p>
+                    </div>
+                    <nav className="flex-1 p-4 space-y-2">
+                        {navItems.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <button
+                                    key={item.id}
+                                    onClick={() => setView(item.id)}
+                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                                        currentView === item.id ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-800'
+                                    }`}
+                                >
+                                    <Icon size={18} />
+                                    <span className="font-medium text-sm">{item.label}</span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+                    <div className="p-4 border-t border-slate-700">
+                        <div className="flex items-center gap-2 text-slate-500 text-xs">
+                            <Icons.Settings size={14} />
+                            <span>Localhost Mode (Offline)</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const IngestView = ({ onReportsAdded }) => {
+            const [textInput, setTextInput] = useState('');
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [status, setStatus] = useState('idle');
+            const [processedCount, setProcessedCount] = useState(0);
+            const [totalFiles, setTotalFiles] = useState(0);
+            const folderInputRef = useRef(null);
+
+            const handleManualProcess = () => {
+                if (!textInput.trim()) return;
+                setIsProcessing(true);
+                setTimeout(() => {
+                    const report = processReport(`Manual_Entry_${new Date().getTime()}.txt`, textInput, { sourceType: 'manual' });
+                    onReportsAdded([report]);
+                    setIsProcessing(false);
+                    setStatus('success');
+                    setTextInput('');
+                    setTimeout(() => setStatus('idle'), 3000);
+                }, 800);
+            };
+
+            const loadSampleData = () => {
+                setIsProcessing(true);
+                setProcessedCount(0);
+                setTotalFiles(1000);
+                setTimeout(() => {
+                    const rawData = generateMockDataset(1000); 
+                    const structuredData = [];
+                    const batchSize = 100;
+                    let index = 0;
+                    const processBatch = () => {
+                        const end = Math.min(index + batchSize, rawData.length);
+                        for (let i = index; i < end; i++) {
+                            structuredData.push(processReport(rawData[i].filename, rawData[i].text, { sourceType: 'mock' }));
+                        }
+                        setProcessedCount(end);
+                        index = end;
+                        if (index < rawData.length) {
+                            requestAnimationFrame(processBatch);
+                        } else {
+                            onReportsAdded(structuredData);
+                            setIsProcessing(false);
+                            setStatus('success');
+                            setTimeout(() => setStatus('idle'), 3000);
+                        }
+                    };
+                    processBatch();
+                }, 500);
+            };
+
+            const handleFolderSelect = async (e) => {
+                if (!e.target.files || e.target.files.length === 0) return;
+                setIsProcessing(true);
+                const fileList = Array.from(e.target.files);
+                setTotalFiles(fileList.length);
+                setProcessedCount(0);
+                const newReports = [];
+
+                if (!window.mammoth) {
+                    alert("Error: Docx parser library (Mammoth) not loaded.");
+                    setIsProcessing(false);
+                    return;
+                }
+
+                for (let i = 0; i < fileList.length; i++) {
+                    const file = fileList[i];
+                    const pathParts = file.webkitRelativePath.split('/');
+                    if (file.name.startsWith('.')) continue;
+
+                    try {
+                        let textContent = '';
+                        if (file.name.endsWith('.docx')) {
+                            const arrayBuffer = await file.arrayBuffer();
+                            const result = await window.mammoth.extractRawText({ arrayBuffer });
+                            textContent = result.value;
+                        } else if (file.name.endsWith('.txt')) {
+                            textContent = await file.text();
+                        } else {
+                            continue;
+                        }
+
+                        if (!textContent.trim()) continue;
+
+                        let folderDate = undefined;
+                        let folderDiagnosis = undefined;
+
+                        if (pathParts.length >= 2) {
+                            const parentFolder = pathParts[pathParts.length - 2];
+                            if (/\d{4}-\d{2}-\d{2}/.test(parentFolder)) {
+                                folderDate = parentFolder;
+                                if (pathParts.length >= 3) {
+                                    folderDiagnosis = pathParts[pathParts.length - 3];
+                                }
+                            } else {
+                                folderDiagnosis = parentFolder;
+                            }
+                        }
+
+                        const report = processReport(file.name, textContent, { 
+                            date: folderDate, 
+                            folderDiagnosis: folderDiagnosis,
+                            sourceType: 'folder'
+                        });
+                        newReports.push(report);
+                    } catch (err) {
+                        console.error(`Failed to parse file ${file.name}`, err);
+                    }
+                    if (i % 5 === 0) {
+                        setProcessedCount(i + 1);
+                        await new Promise(resolve => setTimeout(resolve, 0)); 
+                    }
+                }
+                setProcessedCount(fileList.length);
+                onReportsAdded(newReports);
+                setIsProcessing(false);
+                setStatus('success');
+                if (folderInputRef.current) folderInputRef.current.value = '';
+                setTimeout(() => setStatus('idle'), 3000);
+            };
+
+            return (
+                <div className="p-8 max-w-5xl mx-auto">
+                    <div className="mb-8">
+                        <h2 className="text-3xl font-bold text-slate-800 mb-2">Data Ingestion Pipeline</h2>
+                        <p className="text-slate-500">Parse raw unstructured text into structured SQL-ready format.</p>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 ring-1 ring-blue-100 relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-4 opacity-10"><Icons.FolderInput size={100} className="text-blue-600" /></div>
+                            <div className="flex items-center gap-3 mb-4 text-blue-700">
+                                <Icons.FolderInput size={24} />
+                                <h3 className="font-semibold text-lg">Local Folder Link</h3>
+                            </div>
+                            <p className="text-sm text-slate-600 mb-6 leading-relaxed">Connect a local directory. Automatically reads <strong>.docx</strong> & <strong>.txt</strong> files.<br/><code className="bg-slate-100 px-1 py-0.5 rounded text-xs">/Diagnosis/Date/Report.docx</code></p>
+                            <input type="file" ref={folderInputRef} className="hidden" onChange={handleFolderSelect} webkitdirectory="" directory="" multiple />
+                            <button onClick={() => folderInputRef.current?.click()} disabled={isProcessing} className="w-full py-3 bg-blue-700 hover:bg-blue-800 text-white font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2">
+                                {isProcessing && processedCount < totalFiles ? `Reading ${processedCount} / ${totalFiles}...` : <><Icons.FolderInput size={18} /><span>Select Root Folder</span></>}
+                            </button>
+                        </div>
+                        <div className="bg-slate-50 p-6 rounded-xl shadow-sm border border-slate-200 opacity-90 hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-3 mb-4 text-slate-700">
+                                <Icons.Database size={24} />
+                                <h3 className="font-semibold text-lg">Generate Synthetic Data</h3>
+                            </div>
+                            <p className="text-sm text-slate-600 mb-6 leading-relaxed">Create a randomized 5-year retrospective dataset (1,000 unique reports).</p>
+                            <button onClick={loadSampleData} disabled={isProcessing} className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2">
+                                {isProcessing && totalFiles === 1000 ? 'Generating...' : <><Icons.UploadCloud size={18} /><span>Generate 1k Records</span></>}
+                            </button>
+                        </div>
+                    </div>
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                            <span className="font-medium text-slate-700 flex items-center gap-2"><Icons.FileType size={16} /> Quick Test / Manual Entry</span>
+                            {status === 'success' && !isProcessing && <span className="text-green-600 text-sm font-medium flex items-center gap-1"><Icons.CheckCircle size={14} /> Processed Successfully</span>}
+                        </div>
+                        <textarea className="w-full h-32 p-4 text-sm font-mono text-slate-600 focus:outline-none resize-none" placeholder="Paste a raw radiology report text here..." value={textInput} onChange={(e) => setTextInput(e.target.value)} />
+                        <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+                            <button onClick={handleManualProcess} disabled={!textInput || isProcessing} className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50 text-sm">Process Text</button>
+                        </div>
+                    </div>
+                    <div className="mt-6 flex items-start gap-3 p-4 bg-blue-50 text-blue-700 rounded-lg text-sm border border-blue-100">
+                        <Icons.AlertCircle size={20} className="mt-0.5 flex-shrink-0" />
+                        <div><strong>Privacy Note:</strong> All processing happens 100% locally in your browser.</div>
+                    </div>
+                </div>
+            );
+        };
+
+        const SearchView = ({ reports }) => {
+            const [searchTerm, setSearchTerm] = useState('');
+            const [selectedModality, setSelectedModality] = useState('ALL');
+            const [selectedPathology, setSelectedPathology] = useState('');
+            const [dateStart, setDateStart] = useState('');
+            const [dateEnd, setDateEnd] = useState('');
+            const [expandedId, setExpandedId] = useState(null);
+
+            const allPathologies = useMemo(() => {
+                const s = new Set();
+                reports.forEach(r => r.pathologies.forEach(p => s.add(p)));
+                return Array.from(s).sort();
+            }, [reports]);
+
+            const filteredReports = reports.filter(r => {
+                const matchesSearch = r.deidentifiedText.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesModality = selectedModality === 'ALL' || r.modality === selectedModality;
+                const matchesPathology = selectedPathology === '' || r.pathologies.includes(selectedPathology);
+                let matchesDate = true;
+                if (dateStart && r.reportDate < dateStart) matchesDate = false;
+                if (dateEnd && r.reportDate > dateEnd) matchesDate = false;
+                return matchesSearch && matchesModality && matchesPathology && matchesDate;
+            });
+
+            const highlightKeyword = (text, keyword) => {
+                if (!keyword) return text;
+                const safeKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const parts = text.split(new RegExp(`(${safeKeyword})`, 'gi'));
+                return parts.map((part, i) => part.toLowerCase() === keyword.toLowerCase() ? <span key={i} className="bg-yellow-200 text-yellow-900 font-semibold">{part}</span> : part);
+            };
+
+            return (
+                <div className="p-8 max-w-6xl mx-auto h-screen flex flex-col">
+                    <div className="mb-6">
+                        <h2 className="text-3xl font-bold text-slate-800">Advanced Search</h2>
+                        <p className="text-slate-500">Query the structured SQL database (simulated) with multi-parametric filters.</p>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-4 mb-6">
+                        <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><Icons.Search size={18} /></span>
+                            <input type="text" placeholder="Search within text..." className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        </div>
+                        <div className="flex flex-wrap gap-4 items-center">
+                            <div className="flex items-center gap-2">
+                                <Icons.Filter size={16} className="text-slate-500" />
+                                <select className="p-2 border border-slate-200 rounded-lg text-sm" value={selectedModality} onChange={(e) => setSelectedModality(e.target.value)}>
+                                    <option value="ALL">All Modalities</option>
+                                    {Object.values(Modality).map(m => <option key={m} value={m}>{m}</option>)}
+                                </select>
+                            </div>
+                            <select className="p-2 border border-slate-200 rounded-lg text-sm" value={selectedPathology} onChange={(e) => setSelectedPathology(e.target.value)}>
+                                <option value="">Any Pathology</option>
+                                {allPathologies.map(p => <option key={p} value={p}>{p}</option>)}
+                            </select>
+                            <div className="h-6 w-px bg-slate-200 mx-2 hidden md:block"></div>
+                            <div className="flex items-center gap-2 text-sm text-slate-600">
+                                <Icons.Calendar size={16} className="text-slate-400" />
+                                <input type="date" className="p-1.5 border border-slate-200 rounded-lg" value={dateStart} onChange={(e) => setDateStart(e.target.value)} />
+                                <span>to</span>
+                                <input type="date" className="p-1.5 border border-slate-200 rounded-lg" value={dateEnd} onChange={(e) => setDateEnd(e.target.value)} />
+                            </div>
+                            <div className="flex-1 text-right text-xs text-slate-400">{filteredReports.length} results</div>
+                        </div>
+                    </div>
+                    <div className="bg-slate-100 border-b border-slate-200 p-3 rounded-t-lg grid grid-cols-12 gap-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        <div className="col-span-2">Date</div>
+                        <div className="col-span-2">Modality</div>
+                        <div className="col-span-2">Age/Gender</div>
+                        <div className="col-span-5">Pathology Tags</div>
+                        <div className="col-span-1 text-right">Action</div>
+                    </div>
+                    <div className="flex-1 overflow-y-auto bg-white rounded-b-lg border border-slate-200 shadow-sm scroller">
+                        {filteredReports.length === 0 ? <div className="p-12 text-center text-slate-400">No reports found matching your criteria.</div> : filteredReports.map((report) => (
+                            <div key={report.id} className="border-b border-slate-100 last:border-0">
+                                <div className="grid grid-cols-12 gap-4 p-4 hover:bg-blue-50 transition-colors cursor-pointer items-center" onClick={() => setExpandedId(expandedId === report.id ? null : report.id)}>
+                                    <div className="col-span-2 text-sm text-slate-700">{report.reportDate}</div>
+                                    <div className="col-span-2"><span className={`inline-block px-2 py-1 rounded text-xs font-medium ${report.modality === Modality.MRI ? 'bg-purple-100 text-purple-700' : report.modality === Modality.CT ? 'bg-orange-100 text-orange-700' : 'bg-slate-100 text-slate-600'}`}>{report.modality}</span></div>
+                                    <div className="col-span-2 text-sm text-slate-600">{report.patientAge ? `${report.patientAge}y` : 'N/A'} / {report.patientGender === 'Male' ? 'M' : report.patientGender === 'Female' ? 'F' : '?'}</div>
+                                    <div className="col-span-5 flex flex-wrap gap-1">{report.pathologies.length > 0 ? report.pathologies.map(tag => <span key={tag} className="px-2 py-0.5 bg-red-50 text-red-600 border border-red-100 rounded-full text-[10px] font-medium">{tag}</span>) : <span className="text-slate-400 text-xs italic">Normal</span>}</div>
+                                    <div className="col-span-1 text-right">{expandedId === report.id ? <Icons.ChevronUp size={16} className="text-slate-400" /> : <Icons.ChevronDown size={16} className="text-slate-400" />}</div>
+                                </div>
+                                {expandedId === report.id && (
+                                    <div className="bg-slate-50 p-6 border-t border-slate-100 grid grid-cols-2 gap-6 text-sm">
+                                        <div><h4 className="font-semibold text-slate-800 mb-2 border-b border-slate-200 pb-1">Findings</h4><p className="text-slate-600 whitespace-pre-wrap leading-relaxed font-mono text-xs">{highlightKeyword(report.sections.findings || "No findings section extracted.", searchTerm)}</p></div>
+                                        <div><h4 className="font-semibold text-slate-800 mb-2 border-b border-slate-200 pb-1">Conclusion</h4><p className="text-slate-600 whitespace-pre-wrap leading-relaxed font-mono text-xs">{highlightKeyword(report.sections.conclusion || "No conclusion section extracted.", searchTerm)}</p></div>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const DashboardView = ({ reports }) => {
+            const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
+            
+            const modalityData = Object.values(Modality).map(mod => ({
+                name: mod,
+                count: reports.filter(r => r.modality === mod).length
+            })).filter(d => d.count > 0);
+
+            const pathologyCounts = {};
+            reports.forEach(r => r.pathologies.forEach(p => pathologyCounts[p] = (pathologyCounts[p] || 0) + 1));
+            const pathologyData = Object.keys(pathologyCounts).map(k => ({ name: k, count: pathologyCounts[k] })).sort((a, b) => b.count - a.count).slice(0, 8);
+
+            const timelineDataMap = {};
+            reports.forEach(r => { const date = r.reportDate.substring(0, 7); timelineDataMap[date] = (timelineDataMap[date] || 0) + 1; });
+            const timelineData = Object.keys(timelineDataMap).sort().map(date => ({ date, count: timelineDataMap[date] }));
+
+            return (
+                <div className="p-8 max-w-7xl mx-auto">
+                    <div className="flex justify-between items-center mb-6">
+                        <div><h2 className="text-3xl font-bold text-slate-800">Research Analytics</h2><p className="text-slate-500">Real-time visualization of the structured SQL database.</p></div>
+                        <div className="text-right"><div className="text-sm text-slate-500">Total Cohort</div><div className="text-3xl font-bold text-blue-600">{reports.length}</div></div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200"><p className="text-xs font-semibold text-slate-500 uppercase">Avg Age</p><p className="text-2xl font-bold text-slate-800 mt-1">{reports.length > 0 ? Math.round(reports.reduce((acc, r) => acc + (r.patientAge || 0), 0) / reports.length) : 0}<span className="text-sm font-normal text-slate-400 ml-1">yrs</span></p></div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200"><p className="text-xs font-semibold text-slate-500 uppercase">Positive Findings</p><p className="text-2xl font-bold text-red-500 mt-1">{((reports.filter(r => r.pathologies.length > 0).length / Math.max(reports.length, 1)) * 100).toFixed(1)}%</p></div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200"><p className="text-xs font-semibold text-slate-500 uppercase">CT Scans</p><p className="text-2xl font-bold text-slate-800 mt-1">{reports.filter(r => r.modality === Modality.CT).length}</p></div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200"><p className="text-xs font-semibold text-slate-500 uppercase">MRI Scans</p><p className="text-2xl font-bold text-slate-800 mt-1">{reports.filter(r => r.modality === Modality.MRI).length}</p></div>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                            <h3 className="text-lg font-semibold text-slate-700 mb-4">Modality Mix</h3>
+                            <div className="flex-1 min-h-[300px]"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={modalityData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} fill="#8884d8" paddingAngle={5} dataKey="count" label>{modalityData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip /><Legend verticalAlign="bottom" height={36} /></PieChart></ResponsiveContainer></div>
+                        </div>
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                            <h3 className="text-lg font-semibold text-slate-700 mb-4">Top Detected Pathologies</h3>
+                            <div className="flex-1 min-h-[300px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={pathologyData} layout="vertical" margin={{ left: 20, right: 30 }}><CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} /><XAxis type="number" /><YAxis dataKey="name" type="category" width={110} tick={{fontSize: 11}} interval={0} /><Tooltip cursor={{fill: '#f1f5f9'}} /><Bar dataKey="count" fill="#3B82F6" radius={[0, 4, 4, 0]} barSize={24} /></BarChart></ResponsiveContainer></div>
+                        </div>
+                    </div>
+                    <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
+                        <h3 className="text-lg font-semibold text-slate-700 mb-4">Dataset Volume Over Time</h3>
+                        <div className="h-[300px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={timelineData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}><defs><linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8}/><stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/></linearGradient></defs><XAxis dataKey="date" tick={{fontSize: 12}} tickFormatter={(val) => val.slice(0, 4)} minTickGap={30} /><YAxis /><CartesianGrid strokeDasharray="3 3" vertical={false} /><Tooltip /><Area type="monotone" dataKey="count" stroke="#3B82F6" fillOpacity={1} fill="url(#colorCount)" /></AreaChart></ResponsiveContainer></div>
+                    </div>
+                </div>
+            );
+        };
+
+        const CohortView = ({ reports }) => {
+            const total = reports.length;
+            const males = reports.filter(r => r.patientGender === Gender.MALE).length;
+            const females = reports.filter(r => r.patientGender === Gender.FEMALE).length;
+            const ages = reports.map(r => r.patientAge).filter(a => a !== null);
+            const avgAge = ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '0';
+            const mean = parseFloat(avgAge);
+            const variance = ages.length ? ages.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / ages.length : 0;
+            const stdDev = Math.sqrt(variance).toFixed(1);
+            const hasPathology = reports.filter(r => r.pathologies.length > 0).length;
+
+            const handleExport = () => {
+                const headers = ['ReportID', 'Date', 'Modality', 'Age', 'Gender', 'Pathologies', 'Findings_Snippet'];
+                const rows = reports.map(r => [r.id, r.reportDate, r.modality, r.patientAge, r.patientGender, `"${r.pathologies.join(', ')}"`, `"${r.sections.findings?.replace(/"/g, '""').substring(0, 100)}..."`]);
+                const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.setAttribute('download', `RadMiner_Cohort_Export_${new Date().toISOString().slice(0,10)}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            return (
+                <div className="p-8 max-w-5xl mx-auto">
+                    <div className="mb-8 flex justify-between items-end">
+                        <div><h2 className="text-3xl font-bold text-slate-800">Cohort Generator</h2><p className="text-slate-500">Automated "Table 1" generation for manuscripts.</p></div>
+                        <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors text-sm font-medium shadow-md"><Icons.Download size={16} /> Export Data (CSV)</button>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                        <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center"><h3 className="font-semibold text-slate-700 flex items-center gap-2"><Icons.Table size={18} />Table 1. Demographic and Clinical Characteristics</h3></div>
+                        <table className="w-full text-sm text-left">
+                            <thead className="bg-white text-slate-500 border-b border-slate-100"><tr><th className="px-6 py-3 font-medium">Characteristic</th><th className="px-6 py-3 font-medium text-right">Value (N={total})</th></tr></thead>
+                            <tbody className="divide-y divide-slate-50">
+                                <tr><td className="px-6 py-4 font-medium text-slate-700">Age, mean (SD), years</td><td className="px-6 py-4 text-right text-slate-600">{avgAge} ({stdDev})</td></tr>
+                                <tr className="bg-slate-50/50"><td className="px-6 py-2 font-semibold text-slate-800" colSpan={2}>Gender, n (%)</td></tr>
+                                <tr><td className="px-6 py-3 pl-10 text-slate-600">Male</td><td className="px-6 py-3 text-right text-slate-600">{males} ({total ? ((males/total)*100).toFixed(1) : 0}%)</td></tr>
+                                <tr><td className="px-6 py-3 pl-10 text-slate-600">Female</td><td className="px-6 py-3 text-right text-slate-600">{females} ({total ? ((females/total)*100).toFixed(1) : 0}%)</td></tr>
+                                <tr className="bg-slate-50/50"><td className="px-6 py-2 font-semibold text-slate-800" colSpan={2}>Clinical Findings, n (%)</td></tr>
+                                <tr><td className="px-6 py-3 pl-10 text-slate-600">Pathology Detected (Any)</td><td className="px-6 py-3 text-right text-slate-600">{hasPathology} ({total ? ((hasPathology/total)*100).toFixed(1) : 0}%)</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [currentView, setView] = useState('ingest');
+            const [reports, setReports] = useState([]);
+
+            const handleReportsAdded = (newReports) => {
+                setReports((prev) => [...prev, ...newReports]);
+                setView('search');
+            };
+
+            const renderView = () => {
+                switch (currentView) {
+                    case 'ingest': return <IngestView onReportsAdded={handleReportsAdded} />;
+                    case 'search': return <SearchView reports={reports} />;
+                    case 'dashboard': return <DashboardView reports={reports} />;
+                    case 'cohort': return <CohortView reports={reports} />;
+                    default: return <IngestView onReportsAdded={handleReportsAdded} />;
+                }
+            };
+
+            return (
+                <div className="flex min-h-screen bg-slate-50">
+                    <Sidebar currentView={currentView} setView={setView} />
+                    <main className="ml-64 flex-1">
+                        {renderView()}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

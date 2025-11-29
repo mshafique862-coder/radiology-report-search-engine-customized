@@ -1,0 +1,5 @@
+{
+  "name": "RadMiner: Local NLP Dashboard",
+  "description": "A secure, offline-first radiology text analysis platform. Transforms unstructured reports into structured data, offering cohort analytics, automated Table 1 generation, and regex-based de-identification.",
+  "requestFramePermissions": []
+}
